@@ -1,40 +1,55 @@
 #!/bin/bash
 set -euo pipefail
 
-# Paket listesini guncelle ve Nginx web sunucusunu kur
+# Paket listesini guncelle; Docker ve Nginx kur
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -y
-apt-get install -y nginx
+apt-get install -y docker.io nginx
 
-# Sunucu adini degiskene al ve basit bir durum sayfasi olustur
-HOSTNAME_VAL="$(hostname)"
-DEPLOY_TIME="$(date -u '+%Y-%m-%d %H:%M UTC')"
+# Docker servisini aktif et ve yonetici kullaniciyi docker grubuna ekle
+systemctl enable --now docker
+if id "azureuser" &>/dev/null; then
+  usermod -aG docker azureuser
+fi
 
-cat <<EOF > /var/www/html/index.html
-<!DOCTYPE html>
-<html lang="tr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Azure Terraform Lab</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; min-height: 100vh; margin: 0; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 2rem 2.5rem; max-width: 520px; }
-    h1 { color: #38bdf8; margin-top: 0; }
-    code { background: #0f172a; padding: 0.2rem 0.45rem; border-radius: 6px; color: #a5f3fc; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>Azure Terraform Lab Calisiyor</h1>
-    <p>Bu Ubuntu sunucusu ve Nginx servisi <strong>Terraform</strong> ve <strong>cloud-init</strong> kullanilarak otomatik kuruldu.</p>
-    <p>Hostname: <code>${HOSTNAME_VAL}</code></p>
-    <p>Kurulum (UTC): <code>${DEPLOY_TIME}</code></p>
-  </div>
-</body>
-</html>
+# Verilerin container yeniden basladiginda kaybolmamasi icin kalici volume olustur
+docker volume create uptime-kuma
+
+# Uptime Kuma'yi yalnizca localhost (127.0.0.1:3001) uzerinde baslat
+# Guvenlik: 3001 portu internete dogrudan acilmaz, Nginx reverse proxy arkasinda calisir
+docker rm -f uptime-kuma >/dev/null 2>&1 || true
+docker run -d \
+  --restart=always \
+  -p 127.0.0.1:3001:3001 \
+  -v uptime-kuma:/app/data \
+  --name uptime-kuma \
+  louislam/uptime-kuma:1
+
+# Nginx reverse proxy ayari (HTTP 80 -> 127.0.0.1:3001, WebSocket destekli)
+# Tek tirnakli 'EOF' kullanilir ki Nginx'in $host vb. degiskenlerini bash bozmasin
+cat <<'EOF' > /etc/nginx/sites-available/uptime-kuma
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+
+    location / {
+        proxy_pass http://127.0.0.1:3001;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
 EOF
 
-# Servisi aktif et ve baslat
+rm -f /etc/nginx/sites-enabled/default
+ln -sf /etc/nginx/sites-available/uptime-kuma /etc/nginx/sites-enabled/uptime-kuma
+
+# Nginx konfigurasyonunu dogrula ve servisi yeniden baslat
+nginx -t
 systemctl enable nginx
 systemctl restart nginx

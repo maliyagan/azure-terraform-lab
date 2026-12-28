@@ -45,7 +45,8 @@ resource "azurerm_network_security_rule" "allow_ssh" {
   network_security_group_name = azurerm_network_security_group.web.name
 }
 
-# Web sayfasi testi icin HTTP (TCP 80) girisine izin ver
+# Uptime Kuma web arayuzu icin HTTP (TCP 80) girisine izin ver
+# Not: Docker container'in 3001 portu yalnizca localhost'ta dinler ve Nginx uzerinden sunulur (least privilege)
 resource "azurerm_network_security_rule" "allow_http" {
   name                        = "Allow-HTTP-Inbound"
   priority                    = 110

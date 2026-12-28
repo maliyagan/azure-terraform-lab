@@ -1,6 +1,8 @@
 # Azure + Terraform + GitHub Actions Lab (Sistem Uzmanından Cloud/DevOps'a)
 
-Bu repo, **Windows / Active Directory / VMware** geçmişine sahip bir sistem uzmanının **Azure, Linux, Terraform (IaC)** ve **GitHub Actions (CI/CD)** temellerini uygulamalı olarak öğrenmesi ve portföyünde gösterebilmesi için hazırlanmış sade, gerçekçi ve güvenlik odaklı bir başlangıç projesidir.
+[![Terraform CI](https://github.com/maliyagan/azure-terraform-lab/actions/workflows/terraform-ci.yml/badge.svg)](https://github.com/maliyagan/azure-terraform-lab/actions/workflows/terraform-ci.yml)
+
+Bu repo, **Windows / Active Directory / VMware** geçmişine sahip bir sistem uzmanının **Azure, Linux, Docker, Terraform (IaC)** ve **GitHub Actions (CI/CD)** temellerini uygulamalı olarak öğrenmesi ve portföyünde gösterebilmesi için hazırlanmış sade, gerçekçi ve güvenlik odaklı bir başlangıç projesidir.
 
 > **Önemli Not:** Bu projeyi **para harcamadan** ve **Azure hesabı olmadan** da kullanabilirsin. GitHub Actions iş akışı (`terraform fmt`, `init -backend=false`, `validate`) her `push` işleminde bulut kaynağını oluşturmadan kodu otomatik doğrular.
 
@@ -17,7 +19,7 @@ flowchart LR
             subgraph Subnet["Subnet (10.10.1.0/24)"]
                 NSG["NSG<br/>Allow SSH (Tek IP)<br/>Allow HTTP (80)"]
                 NIC["NIC<br/>(Private IP)"]
-                VM["Ubuntu 22.04 VM<br/>Standard_B1s + Nginx<br/>(cloud-init)"]
+                VM["Ubuntu 22.04 VM (Standard_B1s)<br/>Nginx Reverse Proxy (:80)<br/>→ Docker: Uptime Kuma (:3001)"]
             end
         end
         PIP["Public IP<br/>(Static, Standard)"]
@@ -54,7 +56,7 @@ azure-terraform-lab/
 ├── .github/workflows/
 │   └── terraform-ci.yml      # GitHub Actions CI (otomatik format ve doğrulama)
 ├── scripts/
-│   └── cloud-init.sh         # Ubuntu ilk açılışta Nginx kurulum betiği
+│   └── cloud-init.sh         # Ubuntu ilk açılışta Docker + Uptime Kuma + Nginx reverse proxy kurulumu
 ├── .gitignore                # State ve gizli değişken dosyalarını Git dışında tutar
 ├── versions.tf               # Terraform ve azurerm provider sürümleri
 ├── variables.tf              # Parametreler ve doğrulama (validation) kuralları
@@ -73,6 +75,8 @@ azure-terraform-lab/
 
 - **Parolasız SSH:** VM üzerinde parola ile giriş kapalıdır (`disable_password_authentication = true`); sadece SSH anahtarı (`ed25519`/`rsa`) kabul edilir.
 - **Kısıtlı SSH Erişimi:** `allowed_ssh_cidr` değişkeni sayesinde `22` numaralı port internete açık bırakılmaz; yalnızca belirlediğin `/32` IP adresine izin verilir.
+- **Reverse Proxy ile Port Gizleme:** Uptime Kuma Docker container'ı yalnızca `127.0.0.1:3001` üzerinde çalışır; `3001` portu internete açılmaz. Dış trafik yalnızca TCP `80` üzerinden **Nginx reverse proxy** ile içeri alınır.
+- **Kalıcı Veri (Docker Volume):** `uptime-kuma` volume'ü sayesinde container yeniden başlatılsa bile izleme kayıtları kaybolmaz.
 - **Subnet Seviyesinde NSG:** Kurallar tek tek ağ kartına değil doğrudan subnet'e bağlanmıştır.
 - **Gizli Bilgi Koruması:** `*.tfstate` ve gerçek `terraform.tfvars` dosyaları `.gitignore` ile korunur; Git'e yalnızca `terraform.tfvars.example` eklenir.
 - **Düşük Maliyet:** Lab için `Standard_B1s` boyutu ve `Standard_LRS` disk seçilmiştir. Deneme bittikten sonra `terraform destroy` çalıştırarak tüm kaynakları tek seferde silip maliyeti sıfırlayabilirsin.
@@ -137,5 +141,6 @@ terraform destroy
 
 - *"Windows/AD/VMware altyapı tecrübemi Azure ve DevOps tarafına taşımak için Terraform ile tekrarlanabilir (idempotent) bir ağ ve Linux VM ortamı kurdum."*
 - *"VNet, Subnet, NSG ve ortak tag standartlarıyla manuel kurulum hatalarını ortadan kaldırdım; SSH erişimini parola kapatıp tek IP CIDR ve SSH anahtarıyla kısıtladım."*
-- *"Linux tarafında `cloud-init` kullanarak ilk açılışta Nginx kurulumunu otomatikleştirdim ve GitHub Actions üzerinde her push/PR için `fmt` ve `validate` kontrolleri çalışan bir CI hattı ekledim."*
+- *"Linux tarafında `cloud-init` kullanarak **Docker** üzerinde **Uptime Kuma** izleme panelini otomatik ayağa kaldırdım; `3001` portunu dışarıya kapatıp **Nginx reverse proxy** (WebSocket destekli) arkasından yayınladım."*
+- *"GitHub Actions üzerinde her push/PR için `fmt`, `init` ve `validate` kontrolleri çalışan bir CI hattı kurdum."*
 - *"Bir sonraki adım olarak remote state (Azure Storage), OIDC tabanlı şifresiz CD (plan/apply) ve güvenlik taraması (Trivy) eklemeyi planlıyorum."*

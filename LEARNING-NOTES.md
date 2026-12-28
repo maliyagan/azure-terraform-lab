@@ -35,15 +35,17 @@ Bu notlar, `azure-terraform-lab` projesindeki her parçanın **ne işe yaradığ
 
 ---
 
-## 4. `scripts/cloud-init.sh` İçindeki Linux Komutları
+## 4. `scripts/cloud-init.sh` İçindeki Linux, Docker ve Reverse Proxy Mantığı
 
-Windows/PowerShell dünyasından gelirken bu 5 satırı bilmek harika bir başlangıçtır:
+Windows/PowerShell/VMware dünyasından gelirken bu kavramları bilmek harika bir temel sağlar:
 
 - `#!/bin/bash` → Bu dosyanın Bash kabuğuyla çalıştırılacağını söyler (`.ps1` gibi düşün).
-- `set -euo pipefail` → Bir hata olursa veya tanımsız değişken kullanılırsa betiği hemen durdurur (PowerShell'deki `$ErrorActionPreference = 'Stop'` karşılığı).
-- `apt-get update -y` ve `apt-get install -y nginx` → Ubuntu'nun paket deposundan Nginx web sunucusunu kurar (`winget` gibi).
-- `hostname` ve `date -u` → Sunucu adını ve UTC tarih/saatini alır.
-- `systemctl enable nginx` ve `systemctl restart nginx` → Servisi açılışta otomatik başlayacak şekilde ayarlar ve yeniden başlatır (`Set-Service -StartupType Automatic` + `Restart-Service`).
+- `set -euo pipefail` → Bir hata olursa betiği hemen durdurur (PowerShell'deki `$ErrorActionPreference = 'Stop'` karşılığı).
+- `apt-get install -y docker.io nginx` → Ubuntu'nun paket deposundan Docker ve Nginx kurar (`winget` gibi).
+- **VM vs Docker Container:** VMware'de her uygulama için ayrı bir işletim sistemi (VM) kurarken, **Docker** tek bir Linux çekirdeği üzerinde hafif ve izole **container** çalıştırır. **Uptime Kuma** burada bir container olarak saniyeler içinde açılır.
+- **Docker Volume (`uptime-kuma`):** Container silinse veya güncellense bile izleme geçmişinin ve ayarlarının kaybolmaması için verileri kalıcı alanda tutar.
+- **Reverse Proxy (Nginx `:80` → `127.0.0.1:3001`):** Uptime Kuma'nın gerçek portu (`3001`) internete kapalıdır; yalnızca sunucu içinden erişilir. Kullanıcı `http://SUNUCU_IP` adresine (port `80`) geldiğinde Nginx isteği güvenli şekilde içerideki Uptime Kuma'ya aktarır (WebSocket başlıklarıyla).
+- `nginx -t` → Nginx ayar dosyasında sözdizimi hatası olup olmadığını servisi yeniden başlatmadan önce test eder.
 
 ---
 

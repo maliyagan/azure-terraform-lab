@@ -29,6 +29,6 @@ output "ssh_command" {
 }
 
 output "web_url" {
-  description = "Nginx karsilama sayfasinin adresi."
+  description = "Uptime Kuma izleme panelinin adresi (Nginx reverse proxy uzerinden)."
   value       = "http://${azurerm_public_ip.web.ip_address}"
 }

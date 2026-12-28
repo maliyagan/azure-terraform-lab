@@ -1,0 +1,2 @@
+# Linux betiklerinde her platformda LF satir sonu korunsun
+*.sh text eol=lf
