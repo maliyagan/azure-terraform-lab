@@ -1,0 +1,34 @@
+name: Terraform CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format ve Konfigurasyon Kontrolu
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repo dosyalarini cek
+        uses: actions/checkout@v4
+
+      - name: Terraform kur
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform format kontrolu (fmt)
+        run: terraform fmt -check -recursive
+
+      - name: Backend olmadan baslat (init)
+        run: terraform init -backend=false
+
+      - name: Sozdizimi ve provider dogrulamasi (validate)
+        run: terraform validate
